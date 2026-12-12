@@ -32,7 +32,7 @@ export class MailService {
       [
         `Hola ${user.name} ${user.last_name},`,
         'La contraseña de tu cuenta fue cambiada y tus sesiones anteriores quedaron invalidadas.',
-        'Si no reconoces esta acción, solicita recuperación de acceso y escribe a soporte@auragrade.co.',
+        'Si no reconoces esta acción, solicita recuperación de acceso y escribe a soporte@auragrade.app.',
       ].join('\n\n')
     );
   }
@@ -47,7 +47,7 @@ export class MailService {
         'Usa este enlace una sola vez durante los próximos 30 minutos para elegir una contraseña nueva:',
         url,
         'Si no solicitaste este cambio, ignora el mensaje. Tu contraseña y tus sesiones siguen vigentes.',
-        'Soporte: soporte@auragrade.co',
+        'Soporte: soporte@auragrade.app',
       ].join('\n\n')
     );
   }

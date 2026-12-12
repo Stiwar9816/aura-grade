@@ -86,7 +86,7 @@ describe('MailService', () => {
       const payload = mockResend.emails.send.mock.calls[0][0];
       expect(payload.text).toContain('/reset-password#token=opaque-token');
       expect(payload.text).toContain('30 minutos');
-      expect(payload.text).toContain('soporte@auragrade.co');
+      expect(payload.text).toContain('soporte@auragrade.app');
       expect(payload).not.toHaveProperty('template');
     });
     it('reports provider failures without exposing provider details', async () => {
