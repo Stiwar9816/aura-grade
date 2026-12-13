@@ -46,7 +46,7 @@ export class RagProvider {
   ): Promise<unknown> {
     try {
       const result = await this.client().models.generateContent({
-        model: this.config.get<string>('RAG_GENERATION_MODEL', 'gemini-3.5-flash'),
+        model: this.config.get<string>('RAG_GENERATION_MODEL', 'gemini-3.8-flash'),
         contents: JSON.stringify({ question, sources }),
         config: {
           temperature: 0.1,
