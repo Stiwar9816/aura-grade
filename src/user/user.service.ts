@@ -202,7 +202,8 @@ export class UserService {
     if (updateUserInput.role !== undefined && updateUserInput.role !== currentUser.role)
       throw new ForbiddenException('No puedes cambiar el rol de tu propia cuenta.');
 
-    const { id: _, role: __, isActive, password, ...personalData } = updateUserInput;
+    // El correo identifica la cuenta y no se modifica desde el perfil.
+    const { id: _, role: __, email: ___, isActive, password, ...personalData } = updateUserInput;
     const user = await this.userRepository.preload({
       id: actor.id,
       ...personalData,

@@ -10,20 +10,25 @@ describe('UpdateOwnProfileInput', () => {
     input.document_type = DocumentType.CITIZENSHIP_CARD;
     input.document_num = 123456789;
     input.phone = 3001234567;
-    input.email = 'andrea@example.com';
 
     await expect(validate(input)).resolves.toHaveLength(0);
   });
 
-  it('rejects invalid personal profile values', async () => {
+  it('rejects a landline, which is not a Colombian mobile number', async () => {
     const input = new UpdateOwnProfileInput();
-    input.email = 'correo-invalido';
-    input.phone = -1;
+    input.phone = 6014695545;
 
     const errors = await validate(input);
 
-    expect(errors.map((error) => error.property)).toEqual(
-      expect.arrayContaining(['email', 'phone'])
-    );
+    expect(errors.map((error) => error.property)).toEqual(['phone']);
+  });
+
+  it('rejects invalid personal profile values', async () => {
+    const input = new UpdateOwnProfileInput();
+    input.phone = 573146955452;
+
+    const errors = await validate(input);
+
+    expect(errors.map((error) => error.property)).toEqual(expect.arrayContaining(['phone']));
   });
 });

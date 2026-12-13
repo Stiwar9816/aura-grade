@@ -1,8 +1,20 @@
 import { InputType, Field, Float } from '@nestjs/graphql';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsNotEmpty, IsNumber, IsPositive, IsString } from 'class-validator';
+import {
+  IsEmail,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsPositive,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 import { DocumentType, UserRoles } from 'src/auth/enums';
 import { IsStrongPassword, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from 'src/auth/security';
+
+const PHONE_MESSAGE = 'Ingresa un celular colombiano: 10 dígitos que empiecen por 3, sin +57.';
 
 @InputType()
 export class CreateUserInput {
@@ -54,8 +66,9 @@ export class CreateUserInput {
     type: 'number',
     uniqueItems: true,
   })
-  @IsNumber()
-  @IsPositive()
+  @IsInt()
+  @Min(3_000_000_000, { message: PHONE_MESSAGE })
+  @Max(3_999_999_999, { message: PHONE_MESSAGE })
   @Field(() => Float, { description: 'User Phone' })
   phone: number;
 

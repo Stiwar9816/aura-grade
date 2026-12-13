@@ -4,17 +4,22 @@ import {
   IsEmail,
   IsEnum,
   IsIn,
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsPositive,
   IsString,
   IsUUID,
+  Max,
+  Min,
 } from 'class-validator';
 import { DocumentType } from '../enums/user-document-type.enum';
 import { ApiProperty } from '@nestjs/swagger';
 import { UserRoles } from '../enums';
 import { IsStrongPassword, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../security';
+
+const PHONE_MESSAGE = 'Ingresa un celular colombiano: 10 dígitos que empiecen por 3, sin +57.';
 
 @InputType({
   description: 'Inputs user register',
@@ -68,8 +73,9 @@ export class CreateUserDto {
     type: 'number',
     uniqueItems: true,
   })
-  @IsNumber()
-  @IsPositive()
+  @IsInt()
+  @Min(3_000_000_000, { message: PHONE_MESSAGE })
+  @Max(3_999_999_999, { message: PHONE_MESSAGE })
   @Field(() => Float, { description: 'User Phone' })
   phone: number;
 

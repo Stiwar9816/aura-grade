@@ -9,6 +9,5 @@ export class UpdateOwnProfileInput extends PartialType(
     'document_type',
     'document_num',
     'phone',
-    'email',
   ] as const)
 ) {}
