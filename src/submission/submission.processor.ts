@@ -59,7 +59,14 @@ export class SubmissionProcessor extends WorkerHost {
     try {
       const submission = await this.submissionRepository.findOne({
         where: { id },
-        relations: ['student', 'assignment', 'assignment.user', 'assignment.rubric', 'evaluation'],
+        relations: [
+          'student',
+          'assignment',
+          'assignment.user',
+          'assignment.rubric',
+          'assignment.rubric.criteria',
+          'evaluation',
+        ],
       });
 
       if (!submission) {
