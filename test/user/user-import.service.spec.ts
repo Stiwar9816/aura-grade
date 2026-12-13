@@ -37,7 +37,7 @@ const makeWorkbook = async (
   sheetName = 'Usuarios',
   headers = userHeaders
 ): Promise<Buffer> => {
-  const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
   const rows = [headers, ...dataRows]
     .map(
       (values, index) =>
@@ -55,6 +55,8 @@ const makeWorkbook = async (
   );
   return zip.generateAsync({ type: 'nodebuffer' });
 };
+
+const administratorHeaders = ['nit_institucion', ...userHeaders];
 
 const fileUpload = (content: Buffer) => ({
   filename: 'usuarios.xlsx',
@@ -313,18 +315,11 @@ describe('UserImportService', () => {
           '1023456789',
           '3001234567',
           'mariana@institucion.edu.co',
+          'Administrador',
         ],
       ],
       'Administradores',
-      [
-        'nit_institucion',
-        'nombre',
-        'apellidos',
-        'tipo_documento',
-        'numero_documento',
-        'telefono',
-        'correo',
-      ]
+      administratorHeaders
     );
 
     const result = await service.importPlatformAdministrators(
@@ -369,18 +364,11 @@ describe('UserImportService', () => {
           '1023456789',
           '3001234567',
           'mariana@institucion.edu.co',
+          'Administrador',
         ],
       ],
       'Administradores',
-      [
-        'nit_institucion',
-        'nombre',
-        'apellidos',
-        'tipo_documento',
-        'numero_documento',
-        'telefono',
-        'correo',
-      ]
+      administratorHeaders
     );
 
     const result = await service.importPlatformAdministrators(
@@ -393,5 +381,76 @@ describe('UserImportService', () => {
 
     expect(result).toMatchObject({ imported: 0, rejected: 1 });
     expect(result.rows[0].message).toContain('ya tiene un administrador');
+  });
+
+  const globalRow = (role: string, suffix: number) => [
+    '900123456-7',
+    'Persona',
+    'De Prueba',
+    'CC',
+    `102345678${suffix}`,
+    `300123456${suffix}`,
+    `persona${suffix}@institucion.edu.co`,
+    role,
+  ];
+  const importGlobal = async (dataRows: string[][]) => {
+    institutionRepository.find.mockResolvedValueOnce([
+      { id: 'institution-id', taxId: '900123456-7', isActive: true },
+    ]);
+    const workbook = await makeWorkbook(dataRows, 'Administradores', administratorHeaders);
+    return service.importPlatformAdministrators(
+      fileUpload(workbook) as never,
+      { ...administrator, isPlatformAdmin: true } as never
+    );
+  };
+
+  it('imports the three roles of one institution from the global template', async () => {
+    const result = await importGlobal([
+      globalRow('Administrador', 1),
+      globalRow('Docente', 2),
+      globalRow('Estudiante', 3),
+    ]);
+
+    expect(result).toMatchObject({ total: 3, imported: 3, rejected: 0 });
+    expect(repository.create.mock.calls.map(([user]) => user.role)).toEqual([
+      UserRoles.Administrador,
+      UserRoles.Docente,
+      UserRoles.Estudiante,
+    ]);
+  });
+
+  it('keeps one administrator per institution without blocking other roles', async () => {
+    repository.find.mockResolvedValueOnce([
+      {
+        email: 'existing@institution.edu.co',
+        document_num: 555555555,
+        phone: 3005555555,
+        role: UserRoles.Administrador,
+        institutionId: 'institution-id',
+        isPlatformAdmin: false,
+      },
+    ]);
+
+    const result = await importGlobal([globalRow('Administrador', 1), globalRow('Docente', 2)]);
+
+    expect(result).toMatchObject({ imported: 1, rejected: 1 });
+    expect(result.rows[0].message).toContain('ya tiene un administrador');
+  });
+
+  it('rejects a second administrator row for the same institution in one file', async () => {
+    const result = await importGlobal([
+      globalRow('Administrador', 1),
+      globalRow('Administrador', 2),
+    ]);
+
+    expect(result).toMatchObject({ imported: 1, rejected: 1 });
+    expect(result.rows[1].message).toContain('administrador repetido');
+  });
+
+  it('rejects a global row with an unknown role', async () => {
+    const result = await importGlobal([globalRow('Rector', 1)]);
+
+    expect(result).toMatchObject({ imported: 0, rejected: 1 });
+    expect(result.rows[0].message).toBe('El rol debe ser Administrador, Docente o Estudiante.');
   });
 });

@@ -257,6 +257,22 @@ describe('MailService', () => {
       );
     });
 
+    it('sends the score as a number when the decimal column arrives as a string', async () => {
+      mockResend.emails.send.mockResolvedValue({ data: { id: 'email-id' }, error: null });
+      const assignment = { title: 'ACTIVIDAD 1' } as Assignment;
+      const evaluation = { totalScore: '0.00' } as unknown as Evaluation;
+
+      await service.sendGradePublishedNotification(mockUser, assignment, evaluation);
+
+      expect(mockResend.emails.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          template: expect.objectContaining({
+            variables: expect.objectContaining({ score: 0 }),
+          }),
+        })
+      );
+    });
+
     it('sends a plain-text assignment reminder with a direct upload link', async () => {
       mockResend.emails.send.mockResolvedValue({ data: { id: 'email-id' }, error: null });
       const assignment = {
