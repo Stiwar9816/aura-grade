@@ -117,7 +117,8 @@ export class MailService {
       variables: {
         student_name: `${student.name} ${student.last_name}`,
         assignment_title: assignment.title,
-        score: score.totalScore,
+        // La columna decimal llega como string desde PostgreSQL; la plantilla espera number.
+        score: Number(score.totalScore),
         url_app: envs.frontend_url,
       },
     });

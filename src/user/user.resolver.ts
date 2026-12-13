@@ -67,7 +67,8 @@ export class UserResolver {
 
   @Mutation(() => UserImportResult, {
     name: 'importPlatformAdministrators',
-    description: 'Creates the initial administrator for existing institutions by tax ID.',
+    description:
+      'Creates administrators, teachers and students for existing institutions by tax ID.',
   })
   @Throttle({ short: { limit: 3, ttl: 15 * 60 * 1000 } })
   @UseGuards(JwtAuthGuard)

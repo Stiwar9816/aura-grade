@@ -356,7 +356,9 @@ type Mutation {
   """
   importInstitutionUsers(file: Upload!): UserImportResult!
 
-  """Creates the initial administrator for existing institutions by tax ID."""
+  """
+  Creates administrators, teachers and students for existing institutions by tax ID.
+  """
   importPlatformAdministrators(file: Upload!): UserImportResult!
 
   """Approve or reject a pending user from the administrator institution"""
@@ -463,9 +465,6 @@ input UpdateOwnProfileInput {
 
   """User Phone"""
   phone: Float
-
-  """User Email"""
-  email: String
 }
 
 input ChangePasswordInput {

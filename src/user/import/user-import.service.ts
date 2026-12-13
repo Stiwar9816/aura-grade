@@ -41,6 +41,7 @@ const ADMINISTRATOR_HEADERS = [
   'numero_de_documento',
   'telefono',
   'correo_electronico',
+  'rol',
 ] as const;
 
 const HEADER_ALIASES: Readonly<Record<string, string>> = {
@@ -131,8 +132,8 @@ export class UserImportService {
       'Administradores',
       ADMINISTRATOR_HEADERS
     );
-    const { rejected, valid } = await this.validateAdministratorRows(spreadsheetRows);
-    const imported = await this.createPlatformAdministrators(valid);
+    const { rejected, valid } = await this.validatePlatformRows(spreadsheetRows);
+    const imported = await this.createPlatformUsers(valid);
     return this.result([...rejected, ...imported].sort((left, right) => left.row - right.row));
   }
 
@@ -361,7 +362,7 @@ export class UserImportService {
     return { rejected, valid };
   }
 
-  private async validateAdministratorRows(rows: SpreadsheetRow[]): Promise<{
+  private async validatePlatformRows(rows: SpreadsheetRow[]): Promise<{
     rejected: UserImportRowResult[];
     valid: ValidAdministratorRow[];
   }> {
@@ -378,15 +379,17 @@ export class UserImportService {
         rejected.push(parsed);
         continue;
       }
-      const duplicate = seenInstitutions.has(parsed.institutionTaxId)
-        ? 'La institución está repetida dentro del archivo.'
-        : seenEmails.has(parsed.email)
-          ? 'El correo está repetido dentro del archivo.'
-          : seenDocuments.has(parsed.documentNumber)
-            ? 'El número de documento está repetido dentro del archivo.'
-            : seenPhones.has(parsed.phone)
-              ? 'El teléfono está repetido dentro del archivo.'
-              : null;
+      const isAdministrator = parsed.role === UserRoles.Administrador;
+      const duplicate =
+        isAdministrator && seenInstitutions.has(parsed.institutionTaxId)
+          ? 'La institución tiene un administrador repetido dentro del archivo.'
+          : seenEmails.has(parsed.email)
+            ? 'El correo está repetido dentro del archivo.'
+            : seenDocuments.has(parsed.documentNumber)
+              ? 'El número de documento está repetido dentro del archivo.'
+              : seenPhones.has(parsed.phone)
+                ? 'El teléfono está repetido dentro del archivo.'
+                : null;
       if (duplicate) {
         rejected.push({
           row: parsed.row,
@@ -396,7 +399,7 @@ export class UserImportService {
         });
         continue;
       }
-      seenInstitutions.add(parsed.institutionTaxId);
+      if (isAdministrator) seenInstitutions.add(parsed.institutionTaxId);
       seenEmails.add(parsed.email);
       seenDocuments.add(parsed.documentNumber);
       seenPhones.add(parsed.phone);
@@ -439,7 +442,7 @@ export class UserImportService {
       const institution = institutionByTaxId.get(row.institutionTaxId);
       const message = !institution
         ? 'No existe una institución activa con este NIT.'
-        : institutionsWithAdministrator.has(institution.id)
+        : row.role === UserRoles.Administrador && institutionsWithAdministrator.has(institution.id)
           ? 'La institución ya tiene un administrador registrado.'
           : existingEmails.has(row.email)
             ? 'Ya existe una cuenta con este correo.'
@@ -489,8 +492,16 @@ export class UserImportService {
   private validateAdministratorRow(
     row: SpreadsheetRow
   ): AdministratorCandidate | UserImportRowResult {
-    const [taxIdValue, name, lastName, documentTypeValue, documentValue, phoneValue, emailValue] =
-      row.values.map((value) => (value ?? '').trim());
+    const [
+      taxIdValue,
+      name,
+      lastName,
+      documentTypeValue,
+      documentValue,
+      phoneValue,
+      emailValue,
+      roleValue,
+    ] = row.values.map((value) => (value ?? '').trim());
     const email = emailValue?.toLowerCase();
     const error = (message: string): UserImportRowResult => ({
       row: row.row,
@@ -515,6 +526,11 @@ export class UserImportService {
       return error('Ingresa un celular colombiano: 10 dígitos que empiecen por 3, sin +57.');
     if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       return error('El correo electrónico no es válido.');
+    const role =
+      this.normalizeCatalogValue(roleValue) === 'administrador'
+        ? UserRoles.Administrador
+        : this.role(roleValue);
+    if (!role) return error('El rol debe ser Administrador, Docente o Estudiante.');
     return {
       row: row.row,
       institutionTaxId,
@@ -524,7 +540,7 @@ export class UserImportService {
       documentNumber,
       phone,
       email,
-      role: UserRoles.Administrador,
+      role,
     };
   }
 
@@ -543,9 +559,7 @@ export class UserImportService {
     return results;
   }
 
-  private async createPlatformAdministrators(
-    rows: ValidAdministratorRow[]
-  ): Promise<UserImportRowResult[]> {
+  private async createPlatformUsers(rows: ValidAdministratorRow[]): Promise<UserImportRowResult[]> {
     const results: UserImportRowResult[] = [];
     for (let start = 0; start < rows.length; start += 10) {
       const batch = rows.slice(start, start + 10);
