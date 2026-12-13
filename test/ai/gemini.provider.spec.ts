@@ -14,11 +14,24 @@ describe('GeminiProvider', () => {
   const apiKey = 'test-gemini-api-key';
   const config = {
     getOrThrow: jest.fn().mockReturnValue(apiKey),
+    get: jest.fn((_key: string, fallback?: string) => fallback),
   } as unknown as ConfigService;
 
   beforeEach(() => {
     jest.clearAllMocks();
     (config.getOrThrow as jest.Mock).mockReturnValue(apiKey);
+    (config.get as jest.Mock).mockImplementation((_key: string, fallback?: string) => fallback);
+  });
+
+  it('uses the model from GEMINI_MODEL when it is set', () => {
+    (config.get as jest.Mock).mockImplementation((key: string, fallback?: string) =>
+      key === 'GEMINI_MODEL' ? 'gemini-3.6-flash' : fallback
+    );
+
+    const provider = new GeminiProvider(config);
+
+    expect(config.get).toHaveBeenCalledWith('GEMINI_MODEL', 'gemini-3.8-flash');
+    expect(provider.modelName).toBe('gemini-3.6-flash');
   });
 
   it('initializes the SDK with the configured API key', () => {
@@ -46,7 +59,7 @@ describe('GeminiProvider', () => {
     });
     expect(client.models.generateContent).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gemini-3.5-flash',
+        model: 'gemini-3.8-flash',
         config: expect.objectContaining({ responseMimeType: 'application/json' }),
       })
     );

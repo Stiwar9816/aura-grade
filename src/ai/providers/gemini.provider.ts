@@ -7,11 +7,12 @@ import { buildRubricGenerationPrompt } from '../rubric-generation.prompt';
 
 @Injectable()
 export class GeminiProvider implements IAiProvider {
-  readonly modelName = 'gemini-3.5-flash';
+  readonly modelName: string;
   private genAI: GoogleGenAI;
   private readonly logger = new Logger('GeminiProvider');
 
   constructor(private config: ConfigService) {
+    this.modelName = this.config.get<string>('GEMINI_MODEL', 'gemini-3.8-flash');
     this.genAI = new GoogleGenAI({
       apiKey: this.config.getOrThrow<string>('GEMINI_API_KEY'),
       httpOptions: { timeout: 60000 },
