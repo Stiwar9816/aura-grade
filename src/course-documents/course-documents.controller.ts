@@ -76,6 +76,8 @@ export class CourseDocumentsController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1, fields: 0, parts: 1 },
+      // busboy asume latin1 en el nombre del archivo; los navegadores lo envían en UTF-8.
+      defParamCharset: 'utf8',
     })
   )
   upload(

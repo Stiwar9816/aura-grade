@@ -303,6 +303,19 @@ describe('CourseDocumentsService', () => {
       })
     );
   });
+  it('stores decomposed macOS file names as composed text', async () => {
+    const originalname = 'Guía de didáctica - Año 2.pdf';
+    await service.upload(
+      'course',
+      document.id,
+      teacher,
+      { ...file, originalname: originalname.normalize('NFD') },
+      key
+    );
+    expect(versions.save).toHaveBeenCalledWith(
+      expect.objectContaining({ originalName: originalname })
+    );
+  });
   it('returns an identical idempotent upload without uploading again', async () => {
     versions.findOne.mockResolvedValue(version);
     expect((await service.upload('course', document.id, teacher, file, key)).id).toBe(version.id);
