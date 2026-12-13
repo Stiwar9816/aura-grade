@@ -18,6 +18,7 @@ const testEnvironment = {
   RESEND_GRADE_PUBLISHED_TEMPLATE_ID: 'tmpl_grade_published_test',
   RESEND_TASK_REMINDER_TEMPLATE_ID: 'tmpl_task_reminder_test',
   RESEND_USER_INVITATION_TEMPLATE_ID: 'tmpl_user_invitation_test',
+  RESEND_ACCOUNT_APPROVED_TEMPLATE_ID: 'tmpl_account_approved_test',
   APP_NAME: 'Aura Grade Test',
   FRONTEND_URL: 'http://localhost:3001',
   STORAGE_S3_ENDPOINT: 'https://test-ref.storage.supabase.co/storage/v1/s3',

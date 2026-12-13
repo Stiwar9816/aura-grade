@@ -68,6 +68,7 @@ describe('UserService', () => {
   const mockMailService = {
     sendUpdatePassword: jest.fn(),
     sendResetPassword: jest.fn(),
+    sendAccountApproved: jest.fn(),
   };
 
   const mockAuthService = {
@@ -263,6 +264,33 @@ describe('UserService', () => {
 
       expect(result.approvalStatus).toBe(InstitutionApprovalStatus.APPROVED);
       expect(result.authVersion).toBe(2);
+    });
+
+    const review = async (from: InstitutionApprovalStatus, to: InstitutionApprovalStatus) => {
+      mockUserRepository.findOneBy.mockResolvedValue({ ...mockUser, approvalStatus: from });
+      mockUserRepository.save.mockImplementation(async (user) => user);
+      return service.reviewInstitutionUser({ userId: mockUser.id, status: to }, administrator);
+    };
+    const { PENDING, APPROVED, REJECTED } = InstitutionApprovalStatus;
+
+    it('emails the user once the account is approved', async () => {
+      await review(PENDING, APPROVED);
+      expect(mockMailService.sendAccountApproved).toHaveBeenCalledWith(
+        expect.objectContaining({ email: mockUser.email })
+      );
+    });
+
+    it('does not email on rejection or when the account was already approved', async () => {
+      await review(PENDING, REJECTED);
+      await review(APPROVED, APPROVED);
+      expect(mockMailService.sendAccountApproved).not.toHaveBeenCalled();
+    });
+
+    it('keeps the approval when the email cannot be sent', async () => {
+      mockMailService.sendAccountApproved.mockRejectedValueOnce(new Error('provider down'));
+      await expect(review(PENDING, APPROVED)).resolves.toMatchObject({
+        approvalStatus: APPROVED,
+      });
     });
 
     it('rejects cross-institution review attempts', async () => {

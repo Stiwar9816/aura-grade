@@ -121,9 +121,19 @@ export class UserService {
     if (target.role === UserRoles.Administrador)
       throw new BadRequestException('Los administradores solo se crean mediante migración.');
 
+    const justApproved =
+      status === InstitutionApprovalStatus.APPROVED && target.approvalStatus !== status;
     target.approvalStatus = status;
     target.authVersion = (target.authVersion ?? 1) + 1;
-    return this.userRepository.save(target);
+    const saved = await this.userRepository.save(target);
+    if (justApproved) {
+      try {
+        await this.mailService.sendAccountApproved(saved);
+      } catch {
+        this.logger.error('Cuenta aprobada; no se pudo enviar el aviso al usuario.');
+      }
+    }
+    return saved;
   }
 
   async findOneById(id: string): Promise<User> {

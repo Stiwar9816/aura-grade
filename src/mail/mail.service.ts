@@ -13,54 +13,60 @@ export class MailService {
   constructor(@Inject(RESEND_CLIENT) private readonly resend: Resend) {}
 
   async sendUserConfirmation(user: User) {
-    await this.sendSecurityEmail(
-      user,
-      `Bienvenid@ a ${envs.app_name}`,
-      [
-        `Hola ${user.name} ${user.last_name},`,
-        'Tu registro fue recibido y está pendiente de aprobación institucional.',
-        `Cuando sea aprobado, inicia sesión en ${envs.frontend_url}.`,
-        'Nunca te pediremos tu contraseña ni tus códigos de autenticación por correo.',
-      ].join('\n\n')
-    );
+    await this.sendEmail({
+      to: user.email,
+      subject: `Bienvenid@ a ${envs.app_name}`,
+      templateId: envs.resend_confirmation_template_id,
+      variables: {
+        name: `${user.name} ${user.last_name}`,
+        email: user.email,
+        app_name: envs.app_name,
+        url_app: envs.frontend_url,
+      },
+    });
+  }
+
+  async sendAccountApproved(user: User) {
+    await this.sendEmail({
+      to: user.email,
+      subject: `Tu cuenta en ${envs.app_name} fue aprobada`,
+      templateId: envs.resend_account_approved_template_id,
+      variables: {
+        name: `${user.name} ${user.last_name}`,
+        email: user.email,
+        app_name: envs.app_name,
+        url_app: envs.frontend_url,
+      },
+    });
   }
 
   async sendUpdatePassword(user: User) {
-    await this.sendSecurityEmail(
-      user,
-      'Tu contraseña fue actualizada',
-      [
-        `Hola ${user.name} ${user.last_name},`,
-        'La contraseña de tu cuenta fue cambiada y tus sesiones anteriores quedaron invalidadas.',
-        'Si no reconoces esta acción, solicita recuperación de acceso y escribe a soporte@auragrade.app.',
-      ].join('\n\n')
-    );
+    await this.sendEmail({
+      to: user.email,
+      subject: 'Tu contraseña fue actualizada',
+      templateId: envs.resend_update_password_template_id,
+      variables: {
+        name: `${user.name} ${user.last_name}`,
+        email: user.email,
+        app_name: envs.app_name,
+        url_app: envs.frontend_url,
+      },
+    });
   }
 
   async sendResetPassword(user: User, token: string) {
-    const url = `${envs.frontend_url.replace(/\/+$/, '')}/reset-password#token=${encodeURIComponent(token)}`;
-    await this.sendSecurityEmail(
-      user,
-      'Restablece tu contraseña de Aura Grade',
-      [
-        `Hola ${user.name} ${user.last_name},`,
-        'Usa este enlace una sola vez durante los próximos 30 minutos para elegir una contraseña nueva:',
-        url,
-        'Si no solicitaste este cambio, ignora el mensaje. Tu contraseña y tus sesiones siguen vigentes.',
-        'Soporte: soporte@auragrade.app',
-      ].join('\n\n')
-    );
-  }
-
-  private async sendSecurityEmail(user: User, subject: string, text: string) {
-    // Do not reuse legacy templates that requested a plaintext password.
-    const { error } = await this.resend.emails.send({
-      from: envs.mail_from,
+    const url_app = `${envs.frontend_url.replace(/\/+$/, '')}/reset-password#token=${encodeURIComponent(token)}`;
+    await this.sendEmail({
       to: user.email,
-      subject,
-      text,
+      subject: `Restablece tu contraseña de ${envs.app_name}`,
+      templateId: envs.resend_reset_password_template_id,
+      variables: {
+        name: `${user.name} ${user.last_name}`,
+        email: user.email,
+        app_name: envs.app_name,
+        url_app,
+      },
     });
-    if (error) throw new InternalServerErrorException('No se pudo enviar el correo de seguridad.');
   }
 
   async sendUserInvitation(user: User, token: string, idempotencyKey?: string) {
@@ -90,9 +96,8 @@ export class MailService {
       templateId: envs.resend_new_submission_template_id,
       idempotencyKey,
       variables: {
-        student_name: `${student.name} ${student.last_name}`,
-        assignment_title: assignment.title,
-        app_name: envs.app_name,
+        studentName: `${student.name} ${student.last_name}`,
+        assignmentTitle: assignment.title,
         url_app: envs.frontend_url,
       },
     });
@@ -113,7 +118,6 @@ export class MailService {
         student_name: `${student.name} ${student.last_name}`,
         assignment_title: assignment.title,
         score: score.totalScore,
-        app_name: envs.app_name,
         url_app: envs.frontend_url,
       },
     });
@@ -139,7 +143,7 @@ export class MailService {
         variables: {
           student_name: `${student.name} ${student.last_name}`,
           assignment_title: assignment.title,
-          due_date: dueDate,
+          dueDate,
           url_assignment: assignmentUrl,
         },
       });
@@ -173,10 +177,12 @@ export class MailService {
   }: {
     to: string;
     subject: string;
-    templateId: string;
+    templateId?: string;
     variables: MailTemplateVariables;
     idempotencyKey?: string;
   }) {
+    if (!templateId)
+      throw new InternalServerErrorException('La plantilla de este correo no está configurada.');
     const payload = {
       from: envs.mail_from,
       to,
