@@ -67,31 +67,84 @@ describe('MailService', () => {
     beforeEach(() =>
       mockResend.emails.send.mockResolvedValue({ data: { id: 'mail' }, error: null })
     );
-    it('sends registration status without credentials or legacy templates', async () => {
+    const sent = () => mockResend.emails.send.mock.calls[0][0];
+
+    it('sends the registration notice with its Resend template and no password', async () => {
       await service.sendUserConfirmation(mockUser);
-      const payload = mockResend.emails.send.mock.calls[0][0];
-      expect(payload.text).toContain('pendiente de aprobación');
-      expect(payload).not.toHaveProperty('template');
-      expect(JSON.stringify(payload)).not.toContain(mockUser.password);
+      expect(sent()).toMatchObject({
+        to: mockUser.email,
+        template: {
+          id: envs.resend_confirmation_template_id,
+          variables: {
+            name: 'John Doe',
+            email: mockUser.email,
+            app_name: envs.app_name,
+            url_app: envs.frontend_url,
+          },
+        },
+      });
+      expect(JSON.stringify(sent())).not.toContain(mockUser.password);
     });
-    it('sends a change notice without a password', async () => {
+
+    it('sends the approval notice with its Resend template', async () => {
+      await service.sendAccountApproved(mockUser);
+      expect(sent()).toMatchObject({
+        subject: expect.stringContaining('aprobada'),
+        template: {
+          id: envs.resend_account_approved_template_id,
+          variables: {
+            name: 'John Doe',
+            email: mockUser.email,
+            app_name: envs.app_name,
+            url_app: envs.frontend_url,
+          },
+        },
+      });
+    });
+
+    it('sends the password change notice with its Resend template and no password', async () => {
       await service.sendUpdatePassword(mockUser);
-      expect(mockResend.emails.send.mock.calls[0][0].text).toContain('sesiones');
-      expect(JSON.stringify(mockResend.emails.send.mock.calls[0][0])).not.toContain(
-        mockUser.password
-      );
+      expect(sent().template.id).toBe(envs.resend_update_password_template_id);
+      expect(JSON.stringify(sent())).not.toContain(mockUser.password);
     });
-    it('places the reset token in the URL fragment and specifies expiration', async () => {
+
+    it('sends exactly the variable names each security template uses', async () => {
+      await service.sendUserConfirmation(mockUser);
+      await service.sendUpdatePassword(mockUser);
       await service.sendResetPassword(mockUser, 'opaque-token');
-      const payload = mockResend.emails.send.mock.calls[0][0];
-      expect(payload.text).toContain('/reset-password#token=opaque-token');
-      expect(payload.text).toContain('30 minutos');
-      expect(payload.text).toContain('soporte@auragrade.app');
-      expect(payload).not.toHaveProperty('template');
+      expect(
+        mockResend.emails.send.mock.calls.map(([payload]) =>
+          Object.keys(payload.template.variables).sort()
+        )
+      ).toEqual([
+        ['app_name', 'email', 'name', 'url_app'],
+        ['app_name', 'email', 'name', 'url_app'],
+        ['app_name', 'email', 'name', 'url_app'],
+      ]);
     });
-    it('reports provider failures without exposing provider details', async () => {
-      mockResend.emails.send.mockResolvedValue({ error: { message: 'secret provider detail' } });
-      await expect(service.sendUpdatePassword(mockUser)).rejects.toThrow('correo de seguridad');
+
+    it('places the reset token in the URL fragment of the template link', async () => {
+      await service.sendResetPassword(mockUser, 'opaque-token');
+      expect(sent().template).toMatchObject({
+        id: envs.resend_reset_password_template_id,
+        variables: { url_app: expect.stringContaining('/reset-password#token=opaque-token') },
+      });
+    });
+
+    it('does not send when the template is not configured', async () => {
+      const previous = envs.resend_account_approved_template_id;
+      envs.resend_account_approved_template_id = undefined;
+      try {
+        await expect(service.sendAccountApproved(mockUser)).rejects.toThrow('no está configurada');
+        expect(mockResend.emails.send).not.toHaveBeenCalled();
+      } finally {
+        envs.resend_account_approved_template_id = previous;
+      }
+    });
+
+    it('reports provider failures', async () => {
+      mockResend.emails.send.mockResolvedValue({ error: { message: 'provider detail' } });
+      await expect(service.sendUpdatePassword(mockUser)).rejects.toThrow('No se pudo enviar');
     });
   });
 
@@ -115,6 +168,35 @@ describe('MailService', () => {
       );
     });
 
+    it('sends exactly the variable names each Resend template expects', async () => {
+      mockResend.emails.send.mockResolvedValue({ data: { id: 'email-id' }, error: null });
+      const previousTemplateId = envs.resend_task_reminder_template_id;
+      envs.resend_task_reminder_template_id = 'task-reminder-test';
+      const assignment = {
+        id: 'assignment-id',
+        title: 'Ensayo final',
+        dueDate: new Date('2026-08-17T15:00:00.000Z'),
+      } as Assignment;
+      try {
+        await service.sendNewSubmissionNotification(mockUser, mockUser, assignment);
+        await service.sendGradePublishedNotification(mockUser, assignment, {
+          totalScore: 4.5,
+        } as Evaluation);
+        await service.sendAssignmentReminderNotification(mockUser, assignment);
+        expect(
+          mockResend.emails.send.mock.calls.map(([payload]) =>
+            Object.keys(payload.template.variables).sort()
+          )
+        ).toEqual([
+          ['assignmentTitle', 'studentName', 'url_app'],
+          ['assignment_title', 'score', 'student_name', 'url_app'],
+          ['assignment_title', 'dueDate', 'student_name', 'url_assignment'],
+        ]);
+      } finally {
+        envs.resend_task_reminder_template_id = previousTemplateId;
+      }
+    });
+
     it('sends a templated new submission notification', async () => {
       mockResend.emails.send.mockResolvedValue({ data: { id: 'email-id' }, error: null });
       envs.resend_new_submission_template_id = 'new-submission-test';
@@ -131,8 +213,8 @@ describe('MailService', () => {
           subject: expect.stringContaining('Nueva entrega'),
           template: expect.objectContaining({
             variables: expect.objectContaining({
-              student_name: 'Ana Estudiante',
-              assignment_title: 'Ensayo final',
+              studentName: 'Ana Estudiante',
+              assignmentTitle: 'Ensayo final',
             }),
           }),
         })
