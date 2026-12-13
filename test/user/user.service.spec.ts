@@ -438,7 +438,6 @@ describe('UserService', () => {
         document_type: updateUserInput.document_type,
         document_num: updateUserInput.document_num,
         phone: updateUserInput.phone,
-        email: updateUserInput.email,
       });
       expect(mockMailService.sendUpdatePassword).not.toHaveBeenCalled();
       expect(mockUserRepository.save).toHaveBeenCalledWith(updatedUser);

@@ -254,8 +254,7 @@ export class UserImportService {
     let headerIndex = -1;
     let headerColumns: number[] = [];
     let bestCandidate:
-      | { row: SpreadsheetRow; normalizedValues: string[]; matched: number }
-      | undefined;
+      { row: SpreadsheetRow; normalizedValues: string[]; matched: number } | undefined;
 
     for (const [index, row] of rows.entries()) {
       const normalizedValues = row.values.map((value) => this.normalizeHeader(value ?? ''));
@@ -477,8 +476,9 @@ export class UserImportService {
       return error('El tipo de documento no es válido. Usa la lista de la plantilla.');
     const documentNumber = this.positiveSafeInteger(documentValue, 5, 15);
     if (!documentNumber) return error('El número de documento debe contener entre 5 y 15 dígitos.');
-    const phone = this.positiveSafeInteger(phoneValue, 7, 15);
-    if (!phone) return error('El teléfono debe contener entre 7 y 15 dígitos.');
+    const phone = this.positiveSafeInteger(phoneValue, 10, 10);
+    if (!phone || !/^3\d{9}$/.test(String(phone)))
+      return error('Ingresa un celular colombiano: 10 dígitos que empiecen por 3, sin +57.');
     if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       return error('El correo electrónico no es válido.');
     const role = this.role(roleValue);
@@ -510,8 +510,9 @@ export class UserImportService {
       return error('El tipo de documento no es válido. Usa la lista de la plantilla.');
     const documentNumber = this.positiveSafeInteger(documentValue, 5, 15);
     if (!documentNumber) return error('El número de documento debe contener entre 5 y 15 dígitos.');
-    const phone = this.positiveSafeInteger(phoneValue, 7, 15);
-    if (!phone) return error('El teléfono debe contener entre 7 y 15 dígitos.');
+    const phone = this.positiveSafeInteger(phoneValue, 10, 10);
+    if (!phone || !/^3\d{9}$/.test(String(phone)))
+      return error('Ingresa un celular colombiano: 10 dígitos que empiecen por 3, sin +57.');
     if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       return error('El correo electrónico no es válido.');
     return {
