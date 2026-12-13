@@ -71,6 +71,18 @@ describe('course library HTTP contract', () => {
       version
     );
   });
+  it('reads UTF-8 file names instead of the multipart latin1 default', async () => {
+    // macOS entrega las tildes descompuestas (NFD): i + U+0301.
+    const filename = 'Guía de didáctica - Año 2.pdf'.normalize('NFD');
+    await request(app.getHttpServer())
+      .post(`/api/courses/${course}/documents/${doc}/versions`)
+      .set('Authorization', 'Bearer valid-session')
+      .set('x-bff-secret', 'test-secret')
+      .set('Idempotency-Key', version)
+      .attach('file', Buffer.from('%PDF-test'), { filename, contentType: 'application/pdf' })
+      .expect(201);
+    expect(service.upload.mock.calls[0][3].originalname).toBe(filename);
+  });
   it('rejects an unauthenticated or non-BFF upload before the service', async () => {
     await request(app.getHttpServer())
       .post(`/api/courses/${course}/documents/${doc}/versions`)

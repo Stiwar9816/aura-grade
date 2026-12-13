@@ -123,7 +123,10 @@ export class CourseDocumentsService {
             documentId,
             version: document.nextVersion,
             status: DocumentVersionStatus.DRAFT,
-            originalName: file.originalname.replace(/[\\/\p{Cc}]/gu, '_').slice(0, 255),
+            originalName: file.originalname
+              .normalize('NFC')
+              .replace(/[\\/\p{Cc}]/gu, '_')
+              .slice(0, 255),
             format: extracted.format,
             sizeBytes: file.buffer.length,
             storageKey: stored.key,
