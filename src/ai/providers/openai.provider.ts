@@ -17,7 +17,7 @@ export class OpenAiProvider implements IAiProvider {
   constructor(private config: ConfigService) {
     this.openai = new OpenAI({
       apiKey: this.config.get('OPENAI_API_KEY'),
-      timeout: 60000,
+      timeout: 180000,
       maxRetries: 0,
     });
   }

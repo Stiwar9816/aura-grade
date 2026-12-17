@@ -13,9 +13,10 @@ export class GeminiProvider implements IAiProvider {
 
   constructor(private config: ConfigService) {
     this.modelName = this.config.get<string>('GEMINI_MODEL', 'gemini-3.8-flash');
+    const timeout = Number(this.config.get<string>('GEMINI_TIMEOUT_MS', '180000'));
     this.genAI = new GoogleGenAI({
       apiKey: this.config.getOrThrow<string>('GEMINI_API_KEY'),
-      httpOptions: { timeout: 60000 },
+      httpOptions: { timeout: Number.isFinite(timeout) && timeout > 0 ? timeout : 180000 },
     });
   }
 

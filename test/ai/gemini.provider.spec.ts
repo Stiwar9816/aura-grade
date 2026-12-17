@@ -38,7 +38,7 @@ describe('GeminiProvider', () => {
     new GeminiProvider(config);
 
     expect(config.getOrThrow).toHaveBeenCalledWith('GEMINI_API_KEY');
-    expect(GoogleGenAI).toHaveBeenCalledWith({ apiKey, httpOptions: { timeout: 60000 } });
+    expect(GoogleGenAI).toHaveBeenCalledWith({ apiKey, httpOptions: { timeout: 180000 } });
   });
 
   it('requests a structured evaluation from the configured model', async () => {
