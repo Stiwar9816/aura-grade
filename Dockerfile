@@ -10,7 +10,7 @@ RUN corepack enable && \
   sleep "$((attempt * 2))"; \
   done && \
   apk update && apk upgrade --no-cache && \
-  apk add --no-cache dumb-init tzdata libc6-compat
+  apk add --no-cache dumb-init tzdata libc6-compat "busybox>=1.37.0-r35"
 ENV TZ=America/Bogota
 WORKDIR /app
 
